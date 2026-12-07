@@ -1,0 +1,16 @@
+{
+ "_note": "ask/min은 basis 값에 곱한다. basis가 value면 정품 S등급 시세 x 실제 등급 배율(가품은 0), base면 S등급 시세. ask는 [하한, 상한] 범위에서 균등 난수.",
+ "sellers": {
+  "novice": {"name": "초보",   "weight": 30, "basis": "value", "ask": [0.30, 0.55], "min": 0.20, "patience": 3, "fake_chance": 0.0,  "angry_rep": true},
+  "urgent": {"name": "급전",   "weight": 25, "basis": "value", "ask": [0.50, 0.50], "min": 0.30, "patience": 2, "fake_chance": 0.0,  "angry_rep": true},
+  "pro":    {"name": "고수",   "weight": 25, "basis": "value", "ask": [0.74, 0.74], "min": 0.58, "patience": 2, "fake_chance": 0.0,  "angry_rep": true},
+  "scam":   {"name": "사기꾼", "weight": 20, "basis": "base",  "ask": [0.65, 0.65], "min": 0.30, "patience": 3, "fake_chance": 0.75, "angry_rep": false}
+ },
+ "buyers": {
+  "_note": "offer: list=붙인 가격 그대로, ratio=붙인 가격 x 범위, pro=min(붙인 가격 x pro_offer_price_ratio, v x pro_offer_value_ratio). grade_basis: tag=플레이어 판정 등급, real=실제 등급(가품은 항상 tag).",
+  "novice": {"name": "초보", "weight": 30, "offer": "list",  "grade_basis": "tag"},
+  "normal": {"name": "일반", "weight": 45, "offer": "ratio", "grade_basis": "tag"},
+  "pro":    {"name": "고수", "weight": 25, "offer": "pro",   "grade_basis": "real"}
+ },
+ "faces": ["🧑", "👩", "👨", "🧔", "👱", "👩‍🦱", "👨‍🦰", "🧑‍🦳", "👵", "🧒", "👴", "👩‍🦰"]
+}

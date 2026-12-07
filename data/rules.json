@@ -1,0 +1,111 @@
+{
+ "_note": "규칙 수치의 초깃값. 웹 프로토타입과 같은 값으로 시작해 플레이테스트로 조정한다. 금액 단위는 원, 시각 단위는 게임 분(600 = 10:00).",
+
+ "grades": {
+  "order": ["S", "A", "B", "C", "D"],
+  "multiplier": {"S": 1.0, "A": 0.8, "B": 0.6, "C": 0.4, "D": 0.2}
+ },
+ "pricing": {
+  "round_to": 100,
+  "buy_ratio": 0.6
+ },
+
+ "day": {
+  "start_cash": 200000,
+  "start_rep": 50,
+  "rep_min": 0,
+  "rep_max": 100,
+  "open_minute": 600,
+  "close_minute": 1080,
+  "seconds_per_minute": 0.8,
+  "next_customer_gap": [2, 5],
+  "ending_seconds": 1.5,
+  "settle_delay": 0.7,
+  "first_customer_delay": 1,
+  "shelf_max": 8,
+  "start_inventory": {
+   "count": 5,
+   "rarity_weights": {"C": 30, "U": 35, "R": 30, "SR": 5, "SEC": 0},
+   "buy_ratio": 0.6
+  }
+ },
+
+ "inspection": {
+  "_note": "감정 화면 규칙. 스크래치 불투명도: t = clamp(기울기 / tilt_full_deg), s = clamp((t - scratch_start) / scratch_range), 어둡게 = s * max(0, cos(θ-phi))^scratch_power, 밝게 = scratch_light_gain * s * max(0, -cos)^scratch_power",
+  "tilt_full_deg": 35,
+  "scratch_start": 0.55,
+  "scratch_range": 0.35,
+  "scratch_power": 8,
+  "scratch_light_gain": 0.9,
+  "loupe_zoom": 2.4,
+  "loupe_size": 240
+ },
+
+ "card_gen": {
+  "rarity_weights": {"C": 28, "U": 30, "R": 25, "SR": 13, "SEC": 4},
+  "defect_count_weights": {"0": 20, "1": 30, "2": 25, "3": 15, "4": 10},
+  "_slots": "결함 칸 12개 중 결함 수만큼 무작위로 고른다",
+  "slots": ["wear_f", "wear_f", "wear_f", "wear_f", "wear_b", "wear_b", "wear_b", "wear_b", "scratch_f", "scratch_b", "crease", "center"],
+  "wear": {
+   "corner_chance": 0.45,
+   "corner_t": [0.0, 0.02, 0.98, 1.0],
+   "edge_t": [0.08, 0.92],
+   "len": [8, 22],
+   "depth": [2, 5]
+  },
+  "scratch": {
+   "x": [30, 90],
+   "y": [60, 180],
+   "angle": [-40, 40]
+  },
+  "crease": {
+   "angles": [-62, -45, -28, -12, 10, 30, 52, 78],
+   "angle_jitter": 5,
+   "offset": [-40, 40]
+  },
+  "center_off": 0.5
+ },
+
+ "fake": {
+  "uv_only_chance": 0.3,
+  "visible_errs": ["num", "sym", "font", "rar"],
+  "holo_weight_low_rarity": 2,
+  "holo_rarities": ["C", "U"],
+  "extra_uv_chance": 0.5,
+  "num_out_of_range_chance": 0.5,
+  "num_out_of_range": [31, 36]
+ },
+
+ "buy_negotiation": {
+  "instant_accept_ratio": 0.98,
+  "accept_base": 0.35,
+  "accept_slope": 0.65,
+  "rep_angry_leave": -1,
+  "fair_ratio": [0.85, 1.3],
+  "rep_fair": 1,
+  "lowball_ratio": 0.5,
+  "lowball_types": ["novice", "urgent"],
+  "rep_lowball": -3,
+  "pro_bonus_ratio": 0.85,
+  "rep_pro_bonus": 1,
+  "rep_fake_caught": 2,
+  "rep_false_accuse": -3,
+  "quick_offer_percents": [50, 70, 90, 100]
+ },
+
+ "sell_negotiation": {
+  "buyer_chance": 0.35,
+  "too_expensive_ratio": 1.6,
+  "normal_offer_ratio": [0.8, 0.9],
+  "pro_offer_price_ratio": 0.9,
+  "pro_offer_value_ratio": 0.95,
+  "hold_accept": [
+   {"max_ratio": 1.0, "chance": 0.75},
+   {"max_ratio": 1.2, "chance": 0.45},
+   {"max_ratio": null, "chance": 0.15}
+  ],
+  "hold_pro_overprice_chance": 0.1,
+  "fake_detect_chance": {"pro": 0.9, "default": 0.4},
+  "rep_fake_sold_caught": -8
+ }
+}

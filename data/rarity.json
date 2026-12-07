@@ -1,0 +1,11 @@
+{
+ "_note": "희귀도는 카드 번호로 정해진다. no_from~no_to는 cards.json의 rarity 값과 같아야 한다. lo/hi는 S등급 시세 범위(참고용, 실제 시세는 cards.json의 base).",
+ "order": ["C", "U", "R", "SR", "SEC"],
+ "rarities": {
+  "C":   {"name": "커먼",     "symbol": "●",  "no_from": 1,  "no_to": 12, "lo": 500,    "hi": 2000,   "holo": false},
+  "U":   {"name": "언커먼",   "symbol": "◆",  "no_from": 13, "no_to": 20, "lo": 2000,   "hi": 10000,  "holo": false},
+  "R":   {"name": "레어",     "symbol": "★",  "no_from": 21, "no_to": 25, "lo": 10000,  "hi": 50000,  "holo": false},
+  "SR":  {"name": "슈퍼레어", "symbol": "★★", "no_from": 26, "no_to": 28, "lo": 50000,  "hi": 300000, "holo": true},
+  "SEC": {"name": "시크릿",   "symbol": "✦",  "no_from": 29, "no_to": 30, "lo": 300000, "hi": 800000, "holo": true}
+ }
+}
