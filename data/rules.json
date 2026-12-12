@@ -38,6 +38,7 @@
   "scratch_power": 8,
   "scratch_light_gain": 0.9,
   "loupe_zoom": 2.4,
+  "key_tilt_deg": 32,
   "loupe_size": 240
  },
 

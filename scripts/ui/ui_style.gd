@@ -177,6 +177,40 @@ static func make_theme() -> Theme:
 	return t
 
 
+# ---- 단축키 배지 ----
+
+## 버튼 오른쪽 위 모서리에 작은 키캡을 붙인다 (예: 루페 [Q])
+static func key_badge(target: Control, text: String) -> void:
+	if text.is_empty():
+		return
+	var old := target.get_node_or_null("KeyBadge")
+	if old:
+		old.queue_free()
+	var l := Label.new()
+	l.name = "KeyBadge"
+	l.text = text
+	l.add_theme_font_override("font", font(700))
+	l.add_theme_font_size_override("font_size", 13)
+	l.add_theme_color_override("font_color", CREAM)
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(INK, 0.88)
+	sb.set_corner_radius_all(6)
+	sb.content_margin_left = 6
+	sb.content_margin_right = 6
+	sb.content_margin_top = 0
+	sb.content_margin_bottom = 1
+	l.add_theme_stylebox_override("normal", sb)
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	target.add_child(l)
+	l.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	l.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	# 버튼 안쪽 오른쪽 위에 걸친다 (패널 가장자리 버튼에서도 잘리지 않게)
+	l.offset_right = -8
+	l.offset_left = -8
+	l.offset_top = -10
+	l.offset_bottom = -10
+
+
 # ---- 글자 도우미 ----
 
 static func label(text: String, size := 20, weight := 500, col := INK) -> Label:

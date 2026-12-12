@@ -38,6 +38,13 @@ var _mouse_pos := Vector2.ZERO
 var _dist := 2.35
 var _dist_target := 2.35
 var _forced_loupe_point: Variant = null   ## 테스트용: 커서 대신 이 위치에 루페
+## 단축키: 누르고 있는 방향키 (x 오른쪽, y 아래). 0이 아니면 그쪽 가장자리가 멀어지도록 깊게 기울인다.
+var key_tilt := Vector2.ZERO
+## 단축키: Space를 누르는 동안 켜지는 루페 (loupe_on과 따로)
+var loupe_hold := false:
+	set(v):
+		loupe_hold = v
+		_update_cursor()
 
 
 func _ready() -> void:
@@ -136,7 +143,15 @@ func update_card(c: CardInstance, reprint: bool) -> void:
 
 func set_loupe(on: bool) -> void:
 	loupe_on = on
-	mouse_default_cursor_shape = Control.CURSOR_CROSS if on else Control.CURSOR_POINTING_HAND
+	_update_cursor()
+
+
+func loupe_active() -> bool:
+	return loupe_on or loupe_hold
+
+
+func _update_cursor() -> void:
+	mouse_default_cursor_shape = Control.CURSOR_CROSS if loupe_active() else Control.CURSOR_POINTING_HAND
 
 
 func set_uv(on: bool) -> void:
@@ -228,7 +243,10 @@ func _process(delta: float) -> void:
 
 func _update_hover(delta: float) -> void:
 	var target := Quaternion.IDENTITY
-	if hover_tilt and _mouse_in and not _dragging and not loupe_on:
+	if key_tilt != Vector2.ZERO:
+		var th := key_tilt.angle()
+		target = Quaternion(Vector3(sin(th), cos(th), 0).normalized(), deg_to_rad(float(GameData.rules.inspection.key_tilt_deg)))
+	elif hover_tilt and _mouse_in and not _dragging and not loupe_active():
 		var half := size * 0.5
 		var d := ((_mouse_pos - half) / (half * 0.6)).clamp(Vector2(-1, -1), Vector2(1, 1))
 		var a := deg_to_rad(hover_tilt_deg)
@@ -238,7 +256,7 @@ func _update_hover(delta: float) -> void:
 
 func _update_loupe() -> void:
 	var p: Variant = _forced_loupe_point if _forced_loupe_point != null else (_mouse_pos if _mouse_in else null)
-	var show := loupe_on and p != null
+	var show := loupe_active() and p != null
 	_loupe_rect.visible = show
 	_loupe_vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS if show else SubViewport.UPDATE_DISABLED
 	if not show:

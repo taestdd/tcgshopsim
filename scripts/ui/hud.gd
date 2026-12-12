@@ -55,10 +55,12 @@ func _ready() -> void:
 	gap.custom_minimum_size.x = 10
 	h.add_child(gap)
 	_shelf_btn = _button(h, "진열대·재고", shelf_pressed)
-	_button(h, "시세표", book_pressed)
-	_button(h, "감정 규칙", rules_pressed)
+	UiStyle.key_badge(_shelf_btn, Shortcuts.badge("sc_shelf"))
+	UiStyle.key_badge(_button(h, "시세표", book_pressed), Shortcuts.badge("sc_book"))
+	UiStyle.key_badge(_button(h, "감정 규칙", rules_pressed), Shortcuts.badge("sc_rules"))
 	_start_btn = _button(h, "영업 시작", start_pressed)
 	UiStyle.primary(_start_btn, 22)
+	UiStyle.key_badge(_start_btn, Shortcuts.badge("sc_confirm"))
 	_start_btn.visible = false
 
 

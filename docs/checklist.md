@@ -14,6 +14,7 @@ bash tests/run_all.sh
 | 데이터·카드 생성기 | `tests/test_card_factory.tscn` | 32개 통과 |
 | 하루 진행·흥정 규칙·시드·JSON 반영 | `tests/test_day.tscn` | 52개 통과 |
 | 화면 픽셀 검사·조작 (창이 잠깐 뜸) | `tests/test_visual.tscn` | 50개 통과 |
+| 단축키 (창이 잠깐 뜸, 2026-12-08 추가) | `tests/test_shortcuts.tscn` | 35개 통과 |
 
 ## 항목별
 

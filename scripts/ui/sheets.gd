@@ -60,25 +60,45 @@ static func table(headers: Array, rows: Array, right_cols: Array = [], size := 1
 
 # ---- 시세표 책자 ----
 
-## 세트 탭 + 번호·카드·희귀도·S등급 시세 표
-static func price_book(set_id := 1) -> Control:
+## 세트 탭 + 번호·카드·희귀도·S등급 시세 표.
+## highlight_no: 이 번호 줄을 강조하고 그 줄을 meta "highlight"로 돌려준다 (0이면 없음).
+## 표에 없는 번호(가품에 찍힌 031~036 등)면 그 사실을 맨 위에 알린다.
+static func price_book(set_id := 1, highlight_no := 0) -> Control:
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 12)
 	v.add_child(UiStyle.label("오늘의 고정 시세 · 판매 시세 = S등급 시세 × 등급 배율", 17, 500, UiStyle.INK_SOFT))
+	var per := GameData.cards_per_set()
+	if highlight_no > per:
+		v.add_child(_note("카드에 찍힌 번호 [b]%03d[/b]은 시세표에 없어요." % highlight_no))
 	var tabs := HBoxContainer.new()
 	tabs.add_theme_constant_override("separation", 8)
 	v.add_child(tabs)
 	var holder := VBoxContainer.new()
 	v.add_child(holder)
 	var group := ButtonGroup.new()
-	var show := func(sid: int) -> void:
+	var show := func(sid: int, hl: int) -> void:
 		for c in holder.get_children():
 			c.queue_free()
 		var rows := []
-		for no in range(1, GameData.cards_per_set() + 1):
+		for no in range(1, per + 1):
 			var d := GameData.get_card(sid, no)
 			var r := GameData.rarity_info(d.rarity)
-			rows.append(["%03d" % no, CardThumb.row(d.emoji, d.name, 30, 18), "%s %s" % [r.symbol, r.name], UiStyle.won(d.base)])
+			if no == hl:
+				var num := UiStyle.label("▶ %03d" % no, 18, 800, Color.WHITE)
+				var sb := StyleBoxFlat.new()
+				sb.bg_color = UiStyle.ACCENT
+				sb.set_corner_radius_all(8)
+				sb.content_margin_left = 8
+				sb.content_margin_right = 8
+				num.add_theme_stylebox_override("normal", sb)
+				var name_row := CardThumb.row(d.emoji, d.name, 30, 18, 800)
+				(name_row.get_child(1) as Label).add_theme_color_override("font_color", UiStyle.ACCENT.darkened(0.2))
+				var price := UiStyle.label(UiStyle.won(d.base), 18, 800, UiStyle.ACCENT.darkened(0.2))
+				price.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+				rows.append([num, name_row, UiStyle.label("%s %s" % [r.symbol, r.name], 18, 800, UiStyle.ACCENT.darkened(0.2)), price])
+				v.set_meta("highlight", num)
+			else:
+				rows.append(["%03d" % no, CardThumb.row(d.emoji, d.name, 30, 18), "%s %s" % [r.symbol, r.name], UiStyle.won(d.base)])
 		holder.add_child(table(["번호", "카드", "희귀도", "S등급 시세"], rows, [3]))
 	for s: Dictionary in GameData.sets:
 		var b := Button.new()
@@ -89,14 +109,14 @@ static func price_book(set_id := 1) -> Control:
 		UiStyle.toggle(b, 19)
 		b.button_pressed = int(s.id) == set_id
 		var sid := int(s.id)
-		b.pressed.connect(func() -> void: show.call(sid))
+		b.pressed.connect(func() -> void: show.call(sid, highlight_no if sid == set_id else 0))
 		var icon := CardThumb.emoji_texture(s.symbol)
 		if icon:
 			b.icon = icon
 			b.expand_icon = true
 			b.add_theme_constant_override("icon_max_width", 24)
 		tabs.add_child(b)
-	show.call(set_id)
+	show.call(set_id, highlight_no)
 	return v
 
 
@@ -195,6 +215,7 @@ static func start(on_open: Callable) -> Control:
 	b.text = "가게 열기"
 	b.focus_mode = Control.FOCUS_NONE
 	UiStyle.primary(b, 28)
+	UiStyle.key_badge(b, Shortcuts.badge("sc_confirm"))
 	b.custom_minimum_size = Vector2(300, 74)
 	b.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	b.pressed.connect(on_open)
@@ -242,6 +263,7 @@ static func settle(s: Dictionary, on_again: Callable) -> Control:
 	b.text = "처음부터 다시"
 	b.focus_mode = Control.FOCUS_NONE
 	UiStyle.primary(b, 26)
+	UiStyle.key_badge(b, Shortcuts.badge("sc_confirm"))
 	b.custom_minimum_size = Vector2(300, 70)
 	b.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	b.pressed.connect(on_again)
@@ -258,3 +280,44 @@ static func _tile(parent: Control, k: String, value: String, col := UiStyle.INK)
 	v.add_child(UiStyle.label(k, 17, 600, UiStyle.INK_SOFT))
 	v.add_child(UiStyle.label(value, 34, 800, col))
 	parent.add_child(pc)
+
+
+# ---- 단축키 도움말 ----
+
+static func shortcuts() -> Control:
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 14)
+	v.add_child(UiStyle.label("한/영 전환 상태와 상관없이 키 위치로 동작해요. 매입가 입력칸에 글자를 치는 동안에는 Enter·Esc·Tab만 동작해요.", 17, 500, UiStyle.INK_SOFT))
+	var g := GridContainer.new()
+	g.columns = 2
+	g.add_theme_constant_override("h_separation", 28)
+	g.add_theme_constant_override("v_separation", 14)
+	v.add_child(g)
+	for group in Shortcuts.GROUPS:
+		var box := VBoxContainer.new()
+		box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		box.add_theme_constant_override("separation", 6)
+		box.add_child(_h(group))
+		for row in Shortcuts.TABLE:
+			if row[4] != group:
+				continue
+			var h := HBoxContainer.new()
+			h.add_theme_constant_override("separation", 10)
+			var key := UiStyle.label(row[2], 16, 800, UiStyle.CREAM)
+			var sb := StyleBoxFlat.new()
+			sb.bg_color = UiStyle.INK
+			sb.set_corner_radius_all(7)
+			sb.content_margin_left = 8
+			sb.content_margin_right = 8
+			sb.content_margin_bottom = 2
+			key.add_theme_stylebox_override("normal", sb)
+			key.custom_minimum_size.x = 64
+			key.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			h.add_child(key)
+			var t := UiStyle.label(row[3], 17, 500)
+			t.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			h.add_child(t)
+			box.add_child(h)
+		g.add_child(box)
+	return v

@@ -99,6 +99,17 @@ func set_body(content: Control) -> void:
 	body.add_child(content)
 
 
+## 본문 안의 control이 보이도록 스크롤한다 (배치가 끝난 뒤)
+func scroll_to(c: Control) -> void:
+	await get_tree().process_frame
+	await get_tree().process_frame
+	if is_instance_valid(c):
+		# 그 줄이 창 높이의 1/3쯤에 오도록
+		var content := _scroll.get_child(0) as Control
+		var y := c.global_position.y - content.global_position.y
+		_scroll.scroll_vertical = maxi(0, int(y - _scroll.size.y * 0.33))
+
+
 func open_at(pos: Vector2) -> void:
 	position = pos
 	_clamp()

@@ -18,6 +18,8 @@ var _offer_btn: Button
 var _cash_warn: Label
 var _ask := 0
 var _cash := 0
+## 단축키 동작 -> 지금 화면의 버튼 (모드가 바뀔 때마다 새로 채움)
+var _keys := {}
 
 
 func _ready() -> void:
@@ -40,6 +42,9 @@ func _ready() -> void:
 
 
 func _clear() -> void:
+	_keys.clear()
+	_offer_edit = null
+	_offer_btn = null
 	for c in _v.get_children():
 		_v.remove_child(c)
 		c.queue_free()
@@ -69,7 +74,7 @@ func _field(label_text: String, value: String, col := UiStyle.INK, size := 46) -
 	return v
 
 
-func _btn(text: String, style: String, cb: Callable, parent: Control = null) -> Button:
+func _btn(text: String, style: String, cb: Callable, parent: Control = null, action := "") -> Button:
 	var b := Button.new()
 	b.text = text
 	b.focus_mode = Control.FOCUS_NONE
@@ -80,7 +85,36 @@ func _btn(text: String, style: String, cb: Callable, parent: Control = null) -> 
 		_: UiStyle.style_button(b, UiStyle.PAPER, UiStyle.INK, 22, 700)
 	b.pressed.connect(cb)
 	(parent if parent else _v).add_child(b)
+	_bind_key(b, action)
 	return b
+
+
+func _bind_key(b: BaseButton, action: String) -> void:
+	if action.is_empty():
+		return
+	_keys[action] = b
+	UiStyle.key_badge(b, Shortcuts.badge(action))
+
+
+## 단축키 실행. 지금 화면에 그 버튼이 있고 눌러도 되는 상태일 때만 동작하고 true를 돌려준다.
+func trigger(action: String) -> bool:
+	if action == "sc_focus_offer":
+		if _offer_edit and is_instance_valid(_offer_edit):
+			_offer_edit.grab_focus()
+			_offer_edit.select_all()
+			return true
+		return false
+	var b: BaseButton = _keys.get(action)
+	if b == null or not is_instance_valid(b) or not b.is_visible_in_tree() or b.disabled:
+		return false
+	if b.toggle_mode:
+		b.button_pressed = true
+	b.pressed.emit()
+	return true
+
+
+func offer_has_focus() -> bool:
+	return _offer_edit != null and is_instance_valid(_offer_edit) and _offer_edit.has_focus()
 
 
 # ---- 대기 ----
@@ -114,7 +148,9 @@ func show_buy(ask: int, cash: int, selected_grade := "", offer := -1) -> void:
 	grades.add_theme_constant_override("separation", 8)
 	_v.add_child(grades)
 	var group := ButtonGroup.new()
-	for g in GameData.grade_order():
+	var order: Array = GameData.grade_order()
+	for gi in order.size():
+		var g: String = order[gi]
 		var b := Button.new()
 		b.text = g
 		b.toggle_mode = true
@@ -127,21 +163,27 @@ func show_buy(ask: int, cash: int, selected_grade := "", offer := -1) -> void:
 		b.pressed.connect(func() -> void:
 			_grade = gg
 			_offer_btn.disabled = false
+			_check_cash()
 			grade_selected.emit(gg))
 		grades.add_child(b)
+		_bind_key(b, "sc_grade_%d" % (gi + 1))
 
 	_v.add_child(UiStyle.label("제시할 매입가", 18, 600, UiStyle.INK_SOFT))
 	_offer_edit = LineEdit.new()
 	_offer_edit.text = str(ask if offer < 0 else offer)
 	_offer_edit.virtual_keyboard_type = LineEdit.KEYBOARD_TYPE_NUMBER
 	_offer_edit.text_changed.connect(func(_t: String) -> void: _check_cash())
-	_offer_edit.text_submitted.connect(func(_t: String) -> void: _submit())
+	_offer_edit.text_submitted.connect(func(_t: String) -> void:
+		_offer_edit.release_focus()
+		_submit())
 	_v.add_child(_offer_edit)
 	var quick := GridContainer.new()
 	quick.columns = 4
 	quick.add_theme_constant_override("h_separation", 6)
 	_v.add_child(quick)
-	for q in GameData.rules.buy_negotiation.quick_offer_percents:
+	var quick_list: Array = GameData.rules.buy_negotiation.quick_offer_percents
+	for qi in quick_list.size():
+		var q = quick_list[qi]
 		var b := Button.new()
 		b.text = "%d%%" % int(q)
 		b.tooltip_text = "희망가의 %d%%" % int(q)
@@ -153,17 +195,18 @@ func show_buy(ask: int, cash: int, selected_grade := "", offer := -1) -> void:
 			_offer_edit.text = str(GameData.round_price(_ask * pct / 100.0))
 			_check_cash())
 		quick.add_child(b)
+		_bind_key(b, "sc_quick_%d" % (qi + 1))
 	_v.add_child(UiStyle.label("희망가 기준 빠른 입력", 15, 500, UiStyle.INK_SOFT))
 	_cash_warn = UiStyle.label("현금이 부족해요.", 18, 700, UiStyle.BAD)
 	_v.add_child(_cash_warn)
 
-	_offer_btn = _btn("이 가격 제시하기", "primary", _submit)
+	_offer_btn = _btn("이 가격 제시하기", "primary", _submit, null, "sc_confirm")
 	_offer_btn.disabled = selected_grade.is_empty()
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 10)
 	_v.add_child(row)
-	_btn("가품이에요", "", func() -> void: fake_called.emit(), row)
-	_btn("돌려보내기", "", func() -> void: rejected.emit(), row)
+	_btn("가품이에요", "", func() -> void: fake_called.emit(), row, "sc_fake")
+	_btn("돌려보내기", "", func() -> void: rejected.emit(), row, "sc_reject")
 	_note("판정은 진열 가격의 기준이 돼요. 카드를 사면 손님이 떠나고, 가품 여부는 장사를 마친 뒤 밝혀져요.")
 	_check_cash()
 
@@ -214,10 +257,10 @@ func show_sell(card: CardInstance, list_price: int, offer: int) -> void:
 	info.add_child(UiStyle.label("%s %s · 내 판정 %s등급" % [GameData.get_set(card.set_id).symbol, card.shown_number(), card.tag], 18, 500, UiStyle.INK_SOFT))
 	_field("붙여 둔 가격", UiStyle.won(list_price))
 	_field("손님 제시가", UiStyle.won(offer), UiStyle.ACCENT)
-	_btn("판매하기" if offer >= list_price else "그 가격에 팔기", "good", func() -> void: sell_accepted.emit())
+	_btn("판매하기" if offer >= list_price else "그 가격에 팔기", "good", func() -> void: sell_accepted.emit(), null, "sc_confirm")
 	if offer < list_price:
-		_btn("정가는 지킬게요", "", func() -> void: sell_held.emit())
-	_btn("안 팔아요", "", func() -> void: sell_refused.emit())
+		_btn("정가는 지킬게요", "", func() -> void: sell_held.emit(), null, "sc_hold")
+	_btn("안 팔아요", "", func() -> void: sell_refused.emit(), null, "sc_reject")
 
 
 # ---- 결과 ----

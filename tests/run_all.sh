@@ -22,5 +22,6 @@ run "데이터·카드 생성기" "$GODOT" --headless --path . res://tests/test_
 run "하루 진행·흥정 규칙" "$GODOT" --headless --path . res://tests/test_day.tscn
 if [ "$1" != "--headless" ]; then
   run "화면·조작 (창)" "$GODOT" --path . --resolution 1600x900 res://tests/test_visual.tscn
+  run "단축키 (창)" "$GODOT" --path . --resolution 1600x900 res://tests/test_shortcuts.tscn
 fi
 exit $fail

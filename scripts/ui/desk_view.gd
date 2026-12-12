@@ -35,11 +35,11 @@ func _ready() -> void:
 	tools.custom_minimum_size.x = 220
 	tools.add_theme_constant_override("separation", 12)
 	h.add_child(tools)
-	_loupe_btn = _tool(tools, "루페", true)
-	_uv_btn = _tool(tools, "UV 라이트", true)
-	_flip_btn = _tool(tools, "뒤집기", false)
-	_front_btn = _tool(tools, "정면 복귀", false)
-	_hint = UiStyle.label("카드를 끌어서 돌려 보세요. 스크래치는 특정 방향으로 깊게 기울여야 보이고, 가장자리 까짐은 루페로, 정품 인장은 뒤집어서 UV로 확인해요.", 17, 500, UiStyle.CREAM)
+	_loupe_btn = _tool(tools, "루페", true, "sc_loupe")
+	_uv_btn = _tool(tools, "UV 라이트", true, "sc_uv")
+	_flip_btn = _tool(tools, "뒤집기", false, "sc_flip")
+	_front_btn = _tool(tools, "정면 복귀", false, "sc_front")
+	_hint = UiStyle.label("카드를 끌어서 돌려 보세요. 스크래치는 특정 방향으로 깊게 기울여야 보이고(방향키), 가장자리 까짐은 루페로(Space 누르는 동안), 정품 인장은 뒤집어서 UV로 확인해요. 단축키 전체는 F1.", 17, 500, UiStyle.CREAM)
 	_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_hint.custom_minimum_size.x = 220
 	tools.add_child(_hint)
@@ -69,8 +69,8 @@ func _ready() -> void:
 	right.custom_minimum_size.x = 330
 	right.add_theme_constant_override("separation", 14)
 	h.add_child(right)
-	_book(right, "시세표 책자", "카드 번호로 S등급 시세 찾기", UiStyle.BOOK_BLUE, book_pressed)
-	_book(right, "감정 규칙서", "등급 판정 · 정품 체크", UiStyle.BOOK_PURPLE, rules_pressed)
+	_book(right, "시세표 책자", "카드 번호로 S등급 시세 찾기", UiStyle.BOOK_BLUE, book_pressed, "sc_book")
+	_book(right, "감정 규칙서", "등급 판정 · 정품 체크", UiStyle.BOOK_PURPLE, rules_pressed, "sc_rules")
 	var log_panel := PanelContainer.new()
 	log_panel.add_theme_stylebox_override("panel", UiStyle.panel(UiStyle.CREAM, 16, 4, 6, 14))
 	log_panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -103,7 +103,7 @@ func _draw() -> void:
 		i += 1
 
 
-func _tool(parent: Control, text: String, toggle: bool) -> Button:
+func _tool(parent: Control, text: String, toggle: bool, action := "") -> Button:
 	var b := Button.new()
 	b.text = text
 	b.toggle_mode = toggle
@@ -111,10 +111,11 @@ func _tool(parent: Control, text: String, toggle: bool) -> Button:
 	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	UiStyle.toggle(b, 23)
 	parent.add_child(b)
+	UiStyle.key_badge(b, Shortcuts.badge(action))
 	return b
 
 
-func _book(parent: Control, title: String, sub: String, col: Color, sig: Signal) -> void:
+func _book(parent: Control, title: String, sub: String, col: Color, sig: Signal, action := "") -> void:
 	var b := Button.new()
 	b.focus_mode = Control.FOCUS_NONE
 	b.custom_minimum_size.y = 112
@@ -128,6 +129,7 @@ func _book(parent: Control, title: String, sub: String, col: Color, sig: Signal)
 	b.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
 	b.pressed.connect(func() -> void: sig.emit())
 	parent.add_child(b)
+	UiStyle.key_badge(b, Shortcuts.badge(action))
 	var v := VBoxContainer.new()
 	v.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	v.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -143,6 +145,29 @@ func _book(parent: Control, title: String, sub: String, col: Color, sig: Signal)
 
 
 # ---- API ----
+
+## 감정 도구 단축키. 카드가 없으면(도구 버튼이 꺼져 있으면) 아무 일도 안 하고 false.
+func trigger(action: String) -> bool:
+	var b: Button = {"sc_loupe": _loupe_btn, "sc_uv": _uv_btn, "sc_flip": _flip_btn, "sc_front": _front_btn}.get(action)
+	if b == null or b.disabled:
+		return false
+	if b.toggle_mode:
+		b.button_pressed = not b.button_pressed
+	else:
+		b.pressed.emit()
+	return true
+
+
+func has_card() -> bool:
+	return not _flip_btn.disabled
+
+
+## 루페 고정을 끈다 (Esc 순서의 마지막 단계). 꺼진 게 있으면 true
+func close_loupe() -> bool:
+	if _loupe_btn.button_pressed:
+		_loupe_btn.button_pressed = false
+		return true
+	return false
 
 ## 카드를 매트에 올린다 (null이면 비움). 도구 상태는 손님마다 초기화한다.
 func show_card(c: CardInstance) -> void:

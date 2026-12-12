@@ -18,9 +18,12 @@ var modal: Modal
 var day: Day
 
 var _shelf_open := false
+## 지금 떠 있는 모달 종류: start, shelf, settle, help ("" = 없음). Enter가 무엇을 누를지 정한다.
+var _modal_kind := ""
 
 
 func _ready() -> void:
+	Shortcuts.install()
 	theme = UiStyle.make_theme()
 	_build()
 	_connect_controls()
@@ -84,7 +87,9 @@ func _build() -> void:
 
 	modal = Modal.new()
 	add_child(modal)
-	modal.closed.connect(func() -> void: _shelf_open = false)
+	modal.closed.connect(func() -> void:
+		_shelf_open = false
+		_modal_kind = "")
 
 
 func _connect_controls() -> void:
@@ -139,7 +144,7 @@ func _on_phase(p: String) -> void:
 			desk.show_card(null)
 			counter.set_empty_text("가게 문이 닫혀 있어요")
 			panel.show_idle("prep")
-			modal.open("카드샵 첫날", Sheets.start(func() -> void: day.open_shop()), false, 1000)
+			_open_modal("start", "카드샵 첫날", Sheets.start(func() -> void: day.open_shop()), false, 1000)
 		"prep":
 			modal.close()
 			counter.set_empty_text("진열대 가격을 확인하고 영업을 시작하세요")
@@ -189,7 +194,7 @@ func _on_left(_c: Dictionary) -> void:
 func _on_settled(s: Dictionary) -> void:
 	book_pop.close()
 	rules_pop.close()
-	modal.open("영업 정산", Sheets.settle(s, func() -> void:
+	_open_modal("settle", "영업 정산", Sheets.settle(s, func() -> void:
 		modal.close()
 		GameState.new_day(true)), false, 1000)
 
@@ -198,11 +203,28 @@ func _on_settled(s: Dictionary) -> void:
 # 창
 # =====================================================================
 
+func _open_modal(kind: String, title: String, content: Control, closable: bool, width: float) -> void:
+	modal.open(title, content, closable, width)
+	_modal_kind = kind
+
+
+## 시세표: 책상에 카드가 있으면 그 카드에 찍힌 세트·번호로 바로 이동해 그 줄을 강조한다
 func toggle_book() -> void:
 	if book_pop.visible:
 		book_pop.close()
-	else:
-		book_pop.open_at(Vector2(40, 110))
+		return
+	var set_id := 1
+	var printed := 0
+	if day and not day.cust.is_empty():
+		var c: CardInstance = day.cust.card
+		set_id = c.set_id
+		printed = c.shown_number().substr(0, 3).to_int()   # 찍힌 번호 그대로 (가품 번호면 표에 없음)
+	var content := Sheets.price_book(set_id, printed)
+	book_pop.set_body(content)
+	book_pop.open_at(Vector2(40, 110))
+	var row: Control = content.get_meta("highlight", null)
+	if row:
+		book_pop.scroll_to(row)
 
 
 func toggle_rules() -> void:
@@ -218,8 +240,119 @@ func open_shelf() -> void:
 	var content := Sheets.shelf(day.inv, int(GameData.rules.day.shelf_max), func() -> void:
 		day.changed.emit()
 		open_shelf.call_deferred())
-	modal.open("진열대·재고", content, true, 1100)
+	_open_modal("shelf", "진열대·재고", content, true, 1100)
 	_shelf_open = true
+
+
+# =====================================================================
+# 단축키 (동작 목록과 키는 Shortcuts)
+# =====================================================================
+
+func _typing() -> bool:
+	return get_viewport().gui_get_focus_owner() is LineEdit
+
+
+## 누르고 있는 동안 동작하는 것(Space 루페, 방향키 기울이기)은 매 프레임 키 상태로 맞춘다 (뗀 신호를 놓쳐도 안 멈춤)
+func _process(_delta: float) -> void:
+	var ok := desk.has_card() and not modal.visible and not _typing()
+	var cv := desk.card_view
+	cv.loupe_hold = ok and Input.is_action_pressed("sc_loupe_hold")
+	if ok:
+		cv.key_tilt = Vector2(Input.get_axis("sc_tilt_left", "sc_tilt_right"), Input.get_axis("sc_tilt_up", "sc_tilt_down"))
+	else:
+		cv.key_tilt = Vector2.ZERO
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if not (event is InputEventKey) or not event.pressed or event.echo:
+		return
+	var action := ""
+	for row in Shortcuts.TABLE:
+		if event.is_action_pressed(row[0]):
+			action = row[0]
+			break
+	if action.is_empty():
+		return
+	if _handle_shortcut(action):
+		get_viewport().set_input_as_handled()
+
+
+## 단축키 하나를 처리한다. 처리했으면 true (테스트에서도 직접 부른다)
+func _handle_shortcut(action: String) -> bool:
+	if _typing():
+		# 입력칸에서는 글자를 그대로 친다. Esc만 입력칸에서 빠져나오게 (Enter·Tab은 입력칸이 처리)
+		if action == "sc_close":
+			get_viewport().gui_release_focus()
+			return true
+		return false
+	if modal.visible:
+		return _modal_shortcut(action)
+	match action:
+		"sc_close":
+			return _close_top()
+		"sc_book":
+			toggle_book()
+		"sc_rules":
+			toggle_rules()
+		"sc_shelf":
+			open_shelf()
+		"sc_help":
+			_open_modal("help", "단축키", Sheets.shortcuts(), true, 1100)
+		"sc_confirm":
+			if day.phase == "prep":
+				day.start_business()
+			else:
+				return panel.trigger(action)
+		"sc_loupe", "sc_uv", "sc_flip", "sc_front":
+			return desk.trigger(action)
+		"sc_loupe_hold", "sc_tilt_up", "sc_tilt_down", "sc_tilt_left", "sc_tilt_right":
+			return desk.has_card()   # _process에서 처리. Space가 다른 곳에 새지 않게 먹기만 한다
+		_:
+			return panel.trigger(action)
+	return true
+
+
+func _modal_shortcut(action: String) -> bool:
+	match action:
+		"sc_close":
+			# Modal도 ui_cancel로 닫지만, 그건 글자 키코드 기준이다. 물리 키 Esc로도 확실히 닫히게.
+			if modal.closable:
+				modal.close()
+				return true
+		"sc_confirm":
+			match _modal_kind:
+				"start":
+					day.open_shop()
+				"shelf":
+					if day.phase == "prep":
+						day.start_business()
+					else:
+						modal.close()
+				"settle":
+					modal.close()
+					GameState.new_day(true)
+				_:
+					modal.close()
+			return true
+		"sc_shelf":
+			if _modal_kind == "shelf":
+				modal.close()
+				return true
+		"sc_help":
+			if _modal_kind == "help":
+				modal.close()
+				return true
+	return false
+
+
+## Esc 순서: (모달은 Modal이 먼저 닫음) -> 맨 앞 팝오버 -> 고정 루페
+func _close_top() -> bool:
+	for i in range(pop_layer.get_child_count() - 1, -1, -1):
+		var c := pop_layer.get_child(i)
+		if c is Popover and c.visible:
+			c.close()
+			return true
+	return desk.close_loupe()
 
 
 # =====================================================================
